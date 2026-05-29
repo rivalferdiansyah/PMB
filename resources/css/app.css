@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    /* Paksa semua input, select, dan textarea pakai tema Earth Tone pas di-klik */
+    input:focus, 
+    select:focus, 
+    textarea:focus {
+        outline: none !important;
+        border-color: #8D5B3E !important; /* Coklat utama lo */
+        --tw-ring-color: #8D5B3E !important; /* Ring focus jadi coklat */
+        box-shadow: var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow, 0 0 #0000);
+    }
+
+    /* Hilangkan warna biru pada checkbox atau radio jika ada */
+    input[type='checkbox'], 
+    input[type='radio'] {
+        color: #8D5B3E !important;
+    }
+
+    input:-webkit-autofill,
+    input:-webkit-autofill:hover, 
+    input:-webkit-autofill:focus, 
+    input:-webkit-autofill:active {
+        /* Paksa warna background jadi putih atau krem sesuai tema lo */
+        -webkit-box-shadow: 0 0 0 30px white inset !important;
+        
+        /* Paksa warna teks tetap hitam atau cokelat */
+        -webkit-text-fill-color: #333 !important;
+    }
+}
+
+@layer utilities {
+    
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            /* Kita kasih jarak luncurnya sedikit aja biar gak kerasa "buru-buru" */
+            transform: translateY(20px); 
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .animate-fade-in-up {
+        /* Durasi kita naikin ke 1.5 detik (cukup lama biar kelihatan lamban) */
+        /* Cubic-bezier ini tipenya 'extreme ease-out', ngeremnya lama banget di akhir */
+        animation: fadeInUp 1.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+}
