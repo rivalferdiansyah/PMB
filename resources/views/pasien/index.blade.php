@@ -107,12 +107,48 @@
                                 <td class="py-4 px-6 border font-semibold text-[#433422]">{{ $p->nama }}</td>
                                 <td class="py-4 px-6 border text-[#433422]">{{ $p->umur }} tahun</td>
                                 <td class="py-4 px-6 border text-[#433422]">{{ $p->alamat }}</td>
-                                <td class="py-4 px-6 border text-[#433422]">{{ $p->suhu_tensi ?? '-' }}</td>
+                                {{-- TAMPILAN MODERN: SEKAT VERTIKAL (TOLERANSI DATA LAMA & BARU) --}}
+                                <td class="py-3 px-4 border text-[#433422] whitespace-nowrap">
+                                    @if($p->suhu_tensi && (str_contains($p->suhu_tensi, '|') || str_contains($p->suhu_tensi, ' / ')))
+                                        @php
+                                            // Deteksi pemisah yang digunakan oleh data
+                                            $pemisah = str_contains($p->suhu_tensi, '|') ? '|' : ' / ';
+                                            $dataMedis = explode($pemisah, $p->suhu_tensi);
+                                            
+                                            $suhu = trim($dataMedis[0]);
+                                            // Antisipasi jika data lama tidak ada satuan celciusnya
+                                            if(!str_contains($suhu, '°C') && is_numeric($suhu)) { $suhu .= ' °C'; }
+                                            
+                                            $tensi = isset($dataMedis[1]) ? trim($dataMedis[1]) : '-';
+                                        @endphp
+                                        
+                                        <div class="inline-flex items-center gap-3 bg-[#FDF8F3] border border-[#EADBC8] rounded-lg px-2.5 py-1 shadow-sm">
+                                            {{-- Bagian Suhu --}}
+                                            <div class="flex items-center text-xs font-medium text-[#433422]">
+                                                <span class="mr-1"><i class="fa-solid fa-thermometer text-[#8D5B3E]"></i></span> <span>{{ $suhu }}</span>
+                                            </div>
+                                            
+                                            {{-- Garis Sekat Vertikal --}}
+                                            <div class="h-4 border-l-2 border-[#DCC7BC]"></div>
+                                            
+                                            {{-- Bagian Tensi --}}
+                                            <div class="flex items-center text-xs font-medium text-[#433422]">
+                                                <span class="mr-1"><i class="fa-solid fa-stethoscope text-[#8D5B3E]"></i></span> <span>{{ $tensi }}</span>
+                                            </div>
+                                        </div>
+                                    @else
+                                        {{-- Kondisi Aman untuk Data Lama: Desain Kotak Sama, Isi Fleksibel --}}
+                                        <div class="inline-flex items-center gap-2 bg-[#FDF8F3] border border-[#EADBC8] rounded-lg px-2.5 py-1 shadow-sm text-xs font-medium text-[#433422]">
+                                            <span><i class="fa-solid fa-file-medical text-[#8D5B3E]"></i></span> 
+                                            <span>{{ $p->suhu_tensi ?? '-' }}</span>
+                                        </div>
+                                    @endif
+                                </td>
                                 <td class="py-4 px-6 border text-[#433422]">{{ $p->obat ?? '-' }}</td>
                                 <td class="py-4 px-6 border font-bold text-[#433422]">
                                     Rp{{ number_format($p->harga ?? 0, 0, ',', '.') }}
                                 </td>
-                                <td class="py-4 px-6 border"> <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'berobat']) }}">+</a>
+                                <td class="py-4 px-6 border"> <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'berobat']) }}"><i class="fas fa-plus mr-1"></i></a>
                                 </td>
                             </tr>
                             @empty
@@ -178,7 +214,7 @@
                                 <td class="px-4 py-4 border font-semibold text-[#433422]">
                                     {{ $p->pembayaran ?? '-' }} 
                                 </td>
-                                <td class="px-4 py-4 text-sm text-[#433422] border"> <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'lahiran']) }}">+</a>
+                                <td class="px-4 py-4 text-sm text-[#433422] border"> <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'lahiran']) }}"><i class="fas fa-plus mr-1"></i></a>
                             </tr>
                             @empty
                             <tr><td colspan="14" class="p-10 text-center text-[#A08E7D] border">Data Lahiran Kosong</td></tr>
@@ -209,32 +245,30 @@
                                 <td class="py-4 px-6 border text-[#433422]">{{ $p->umur }} tahun / {{ $p->alamat }}</td>
                                 <td class="py-4 px-6 border text-[#433422]">
                                     @if($p->sub_kategori === 'hamil')
-                                        {{-- Jika Ibu Hamil, tampilkan Diagnosa (G2P1A0, dll) --}}
+                                        <span class="text-[10px] text-[#433422] font-medium block">Diagnosa:</span>
                                         <span class="font-semibold text-[#433422]">
                                             {{ $p->diagnosa ?? 'Diagnosa Belum Diisi' }}
                                         </span>
                                     @elseif($p->sub_kategori === 'kb')
-                                        {{-- Jika Peserta KB, tampilkan Jenis KBt --}}
+                                        <span class="text-[10px] text-[#8D5B3E] font-medium block">Jenis KB:</span>
                                         <span class="font-semibold text-[#8D5B3E]">
                                             {{ $p->obat ?? 'Jenis KB Belum Diisi' }}
                                         </span>
                                     @else
-                                        {{-- Fallback jika data sub_kategori kosong --}}
-                                        <span class="font-semibold text-[#433422]">
-                                            Kunjungan ke-{{ $p->kunjungan_ke ?? '1' }}
-                                        </span>
+                                        <span class="font-semibold text-[#433422]">-</span>
                                     @endif
                                 </td>
                                 <td class="py-4 px-6 border text-[#433422] font-semibold">
-                                    @php $val = trim($p->tgl_kunjungan_ulang); @endphp
-
                                     @if($p->sub_kategori === 'hamil')
+                                        {{-- Ibu Hamil: Tampilkan kolom obat (tempat menyimpan vitamin) --}}
                                         <span class="text-[#433422] text-sm">
-                                            {{ !empty($val) ? \Carbon\Carbon::parse($val)->format('d/m/Y') : '-' }}
+                                            {{ $p->obat ?? '-' }}
                                         </span>
                                     @elseif($p->sub_kategori === 'kb')
+                                        {{-- Peserta KB: Tampilkan Tgl Kembali --}}
+                                        @php $val = trim($p->tgl_kunjungan_ulang); @endphp
                                         <span class="text-[#8D5B3E] text-sm">
-                                            {{ !empty($val) ? $val : '-' }}
+                                            {{ (!empty($val) && strtotime($val)) ? \Carbon\Carbon::parse($val)->format('d/m/Y') : '-' }}
                                         </span>
                                     @else
                                         <span class="text-[433422]">-</span>
@@ -243,7 +277,8 @@
                                 <td class="py-4 px-6 font-bold text-[#433422] border">
                                     Rp{{ number_format($p->harga ?? 0, 0, ',', '.') }}
                                 </td>
-                                <td class="py-4 px-6 text-sm text-[#433422] border"> <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'hamil_kb']) }}">+</a>
+                                <td class="py-4 px-6 text-sm text-[#433422] border"> 
+                                    <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'hamil_kb']) }}"><i class="fas fa-plus mr-1"></i></a>
                                 </td>
                             </tr>
                             @empty
@@ -304,7 +339,7 @@
                                 <td class="py-4 px-6 border font-bold text-[#433422]">
                                     Rp{{ number_format($p->harga ?? 0, 0, ',', '.') }}
                                 </td>
-                                <td class="py-4 px-6 text-sm text-[#433422] border"> <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'imunisasi']) }}">+</a>
+                                <td class="py-4 px-6 text-sm text-[#433422] border"> <a href="{{ route('pasien.create', ['from_id' => $p->id, 'kategori' => 'imunisasi']) }}"><i class="fas fa-plus mr-1"></i></a>
                                 </td>
                             </tr>
                             @empty

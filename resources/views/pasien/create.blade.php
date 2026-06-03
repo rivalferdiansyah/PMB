@@ -40,8 +40,16 @@
                 let totalBulan = (tahun * 12) + bulan;
                 this.umur = totalBulan < 0 ? 0 : totalBulan;
             }
-         }" 
-         x-init="updateUmur()">
+        }" 
+        x-init="
+            updateUmur();
+            /* Alpine.js Watcher: Otomatis panggil fungsi reset JavaScript setiap kali Kategori berubah */
+            $watch('kategori', value => {
+                if (typeof resetFormHarga === 'function') {
+                    resetFormHarga();
+                }
+            });
+        ">
 
         <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
             <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg p-6 border border-[#F1E4D9]">
@@ -84,12 +92,25 @@
                             <h3 class="text-[#8D5B3E] font-bold mb-3 text-sm uppercase">Detail Berobat</h3>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div>
-                                    <label class="block text-sm font-bold mb-2 text-[#5C3D2E]">Suhu / Tekanan Darah</label>
-                                    <input type="text" name="suhu_tensi" value="{{ old('suhu_tensi') }}" class="w-full border-[#DCC7BC] rounded shadow-sm focus:ring-[#8D5B3E] focus:border-[#8D5B3E]">
+                                    <label class="block text-sm font-bold mb-2 text-[#5C3D2E]">Suhu (°C)</label>
+                                    <input type="text" name="suhu_input" value="{{ old('suhu_input') }}" class="w-full border-[#DCC7BC] rounded shadow-sm focus:ring-[#8D5B3E] focus:border-[#8D5B3E]">
                                 </div>
                                 <div>
-                                    <label class="block text-sm font-bold mb-2 text-[#5C3D2E]">Obat</label>
-                                    <input type="text" name="obat" value="{{ old('obat') }}" class="w-full border-[#DCC7BC] rounded shadow-sm focus:ring-[#8D5B3E] focus:border-[#8D5B3E]">
+                                    <label class="block text-sm font-bold mb-2 text-[#5C3D2E]">Tekanan Darah (Tensi)</label>
+                                    <input type="text" name="tensi_input" value="{{ old('tensi_input') }}" class="w-full border-[#DCC7BC] rounded shadow-sm focus:ring-[#8D5B3E] focus:border-[#8D5B3E]">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-bold mb-2 text-[#5C3D2E]">Daftar Obat Pasien</label>
+                                    <p class="text-xs text-gray-500 mb-2">*Ketik nama obat lalu tekan <strong>Enter</strong> atau <strong>Koma (,)</strong> untuk menambah obat berikutnya.</p>
+                                    
+                                    {{-- Kotak bungkus luar untuk menampilkan Tags Obat --}}
+                                    <div id="tags_container" class="flex flex-wrap items-center gap-2 p-2 w-full border border-[#DCC7BC] rounded shadow-sm bg-white min-h-[42px] focus-within:ring-1 focus-within:ring-[#8D5B3E] focus-within:border-[#8D5B3E]">
+                                        {{-- Tempat tags obat yang udah di-input bakal muncul di sini --}}
+                                        <input type="text" id="obat_input_helper" class="flex-1 outline-none border-none p-0 text-sm focus:ring-0 text-gray-700" placeholder="Ketik nama obat di sini...">
+                                    </div>
+
+                                    {{-- Hidden input asli: Ini yang bakal ngirim string teks obat ke Controller lo --}}
+                                    <input type="hidden" name="obat" id="real_obat_input" value="{{ old('obat') }}">
                                 </div>
                             </div>
                         </div>
@@ -161,19 +182,19 @@
                                 </div>
                                 <div>
                                     <label class="block text-sm font-bold mb-2 text-[#5C3D2E]" x-text="subKategori === 'hamil' ? 'Diagnosa' : 'Jenis KB'"></label>
-                                    <input type="text" {{-- Jika hamil namanya 'diagnosa', jika kb namanya 'obat' --}}
-                                        :name="subKategori === 'hamil' ? 'diagnosa' : 'obat'" 
+                                    <input type="text" 
+                                        :name="subKategori === 'hamil' ? 'diagnosa' : 'obat'" {{-- DI SINI JUGA DIKASIH KUTIP SATU --}}
                                         class="w-full border-[#DCC7BC] rounded shadow-sm focus:border-[#8D5B3E] focus:ring-[#8D5B3E]" 
                                         placeholder="Isi detail sesuai layanan...">
                                 </div>
                                 <div>
                                     <label class="block text-sm font-bold mb-2 text-[#5C3D2E]" 
-                                        x-text="subKategori === 'hamil' ? 'Tgl. Kunjungan Ulang' : 'Vitamin'">
+                                        x-text="subKategori === 'hamil' ? 'Vitamin' : 'Tgl. Kunjungan Ulang'">
                                     </label>
                                     <input 
-                                        :type="subKategori === 'hamil' ? 'date' : 'text'" 
-                                        name="tgl_kunjungan_ulang" 
-                                        :placeholder="subKategori === 'kb' ? 'Isi nama Vitamin...' : ''"
+                                        :type="subKategori === 'hamil' ? 'text' : 'date'" 
+                                        :name="subKategori === 'hamil' ? 'obat' : 'tgl_kunjungan_ulang'" {{-- <--- DIUBAH MENJADI 'obat' --}}
+                                        :placeholder="subKategori === 'hamil' ? 'Isi nama Vitamin...' : ''"
                                         class="w-full border-[#DCC7BC] rounded shadow-sm focus:border-[#8D5B3E] focus:ring-[#8D5B3E]"
                                     >
                                 </div>
@@ -228,16 +249,34 @@
                                 <input type="text" name="alamat" value="{{ old('alamat', $pasienLama->alamat ?? '') }}" class="shadow border border-[#DCC7BC] rounded w-full py-2 px-3 text-[#433422] focus:ring-[#8D5B3E]">
                             </div>
                             
+                            {{-- 1. KOLOM METODE PEMBAYARAN (HANYA MUNCUL DI LAHIRAN) --}}
                             <div x-show="kategori === 'lahiran'" x-cloak>
                                 <label class="block text-[#8D5B3E] text-sm font-bold mb-2">Pembayaran</label>
-                                <input type="text" name="pembayaran" value="{{ old('pembayaran') }}" 
-                                       class="shadow border-2 border-[#F1E4D9] rounded w-full py-2 px-3 text-[#8D5B3E] font-bold focus:border-[#8D5B3E] focus:ring-[#8D5B3E]" 
-                                       placeholder="BPJS / Umum">
+                                <select name="pembayaran" 
+                                        id="metode_pembayaran"
+                                        onchange="cekMetodePembayaran()"
+                                        class="shadow border-2 border-[#F1E4D9] rounded w-full py-2 px-3 text-[#8D5B3E] font-bold focus:border-[#8D5B3E] focus:ring-[#8D5B3E] bg-white">
+                                    <option value="Umum" {{ old('pembayaran') == 'Umum' ? 'selected' : '' }}>Umum</option>
+                                    <option value="BPJS" {{ old('pembayaran') == 'BPJS' ? 'selected' : '' }}>BPJS</option>
+                                </select>
                             </div>
 
+                            {{-- 2. KOLOM NOMOR KARTU BPJS (HANYA MUNCUL DI LAHIRAN DAN JIKA METODE BPJS AKTIF) --}}
+                            {{-- Kita bungkus pakai div pembungkus Alpine.js agar ikut tersembunyi jika kategori bukan lahiran --}}
+                            <div x-show="kategori === 'lahiran'" x-cloak>
+                                <div id="kolom_nomor_bpjs" class="hidden">
+                                    <label class="block text-[#8D5B3E] text-sm font-bold mb-2">Nomor Kartu BPJS</label>
+                                    <input type="text" name="no_bpjs" value="{{ old('no_bpjs') }}"
+                                        class="shadow border-2 border-[#F1E4D9] rounded w-full py-2 px-3 text-[#8D5B3E] font-bold focus:border-[#8D5B3E] focus:ring-[#8D5B3E]" 
+                                        placeholder="Masukkan 13 digit nomor BPJS">
+                                </div>
+                            </div>
+
+                            {{-- 3. KOLOM TOTAL HARGA (MUNCUL DI SEMUA KATEGORI) --}}
+                            {{-- Class md:col-span-2 diatur otomatis: melebar jika bukan lahiran, mengecil jika di lahiran --}}
                             <div :class="kategori === 'lahiran' ? '' : 'md:col-span-2'">
                                 <label class="block text-[#8D5B3E] text-sm font-bold mb-2">Total Harga (Rp)</label>
-                                <input type="number" name="harga" value="{{ old('harga') }}" 
+                                <input type="number" name="harga" id="harga_input" value="{{ old('harga') }}" 
                                     class="shadow border-2 border-[#F1E4D9] rounded w-full py-2 px-3 text-[#8D5B3E] font-bold focus:border-[#8D5B3E] focus:ring-[#8D5B3E]" 
                                     required placeholder="0">
                             </div>
@@ -259,6 +298,126 @@
             </div>
         </div>
     </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const helperInput = document.getElementById('obat_input_helper');
+        const tagsContainer = document.getElementById('tags_container');
+        const realInput = document.getElementById('real_obat_input');
+        
+        // Array untuk menampung daftar obat
+        let obatList = [];
+
+        // Jika ada data lama dari 'old' laravel, load otomatis
+        if (realInput.value.trim() !== '') {
+            obatList = realInput.value.split(',').map(item => item.trim()).filter(item => item !== '');
+            renderTags();
+        }
+
+        // Fungsi untuk memunculkan kotak-kotak obat di layar
+        function renderTags() {
+            // Hapus dulu tags lama kecuali input text-nya
+            const tags = tagsContainer.querySelectorAll('.tag-item');
+            tags.forEach(tag => tag.remove());
+
+            // Gambar ulang kotak obat berdasarkan isi array
+            obatList.forEach((obat, index) => {
+                const tagSpan = document.createElement('span');
+                tagSpan.className = 'tag-item inline-flex items-center text-xs font-semibold bg-[#FDF8F3] text-[#8D5B3E] border border-[#EADBC8] px-2.5 py-1 rounded-md shadow-sm';
+                tagSpan.innerHTML = `
+                    <span>${obat}</span>
+                    <button type="button" class="ml-1.5 text-red-500 hover:text-red-700 font-bold focus:outline-none" data-index="${index}">&times;</button>
+                `;
+                // Masukkan tag sebelum elemen input teks
+                tagsContainer.insertBefore(tagSpan, helperInput);
+            });
+
+            // Update nilai hidden input asli yang bakal dikirim ke database (digabung pakai koma)
+            realInput.value = obatList.join(', ');
+        }
+
+        // Tangkap ketikan keyboard di input helper
+        helperInput.addEventListener('keydown', function (e) {
+            // Jika menekan Enter atau Koma
+            if (e.key === 'Enter' || e.key === ',') {
+                e.preventDefault(); // Mencegah form ke-submit otomatis pas tekan enter
+                
+                let value = helperInput.value.trim().replace(/,/g, ''); // bersihkan karakter koma
+                
+                if (value !== '' && !obatList.includes(value)) {
+                    obatList.push(value); // Masukkan nama obat ke array
+                    renderTags();         // Render tampilan baru
+                    helperInput.value = ''; // Kosongkan kolom ketik
+                }
+            }
+            
+            // Jika menekan Backspace pada kolom kosong, hapus obat terakhir
+            if (e.key === 'Backspace' && helperInput.value === '' && obatList.length > 0) {
+                obatList.pop();
+                renderTags();
+            }
+        });
+
+        // Tangkap aksi klik tombol hapus (silang) pada tag obat
+        tagsContainer.addEventListener('click', function (e) {
+            if (e.target.tagName === 'BUTTON') {
+                const index = e.target.getAttribute('data-index');
+                obatList.splice(index, 1); // Hapus obat dari array
+                renderTags();              // Render ulang
+            }
+        });
+    });
+
+    function cekMetodePembayaran() {
+        const metode = document.getElementById('metode_pembayaran').value;
+        const kolomBpjs = document.getElementById('kolom_nomor_bpjs');
+        const hargaInput = document.getElementById('harga_input');
+
+        if (metode === 'BPJS') {
+            // 1. Tampilkan kolom nomor kartu BPJS
+            kolomBpjs.classList.remove('hidden');
+            
+            // 2. Set harga otomatis ke tarif klaim paket lahiran BPJS (Misal: Rp1.000.000)
+            // Jadi bidan tetap dapat pendapatan di monitoring aplikasi lo!
+            hargaInput.value = 1000000; 
+            
+            // 3. Kunci inputnya biar tarif resmi BPJS gak diubah-ubah manual
+            hargaInput.readOnly = true;
+            hargaInput.classList.add('bg-gray-100', 'cursor-not-allowed');
+        } else {
+            // Jika kembali ke UMUM
+            kolomBpjs.classList.add('hidden');
+            
+            // Kosongkan atau kembalikan ke default agar bisa diisi manual oleh Bidan
+            hargaInput.value = ''; 
+            hargaInput.readOnly = false;
+            hargaInput.classList.remove('bg-gray-100', 'cursor-not-allowed');
+        }
+    }
+
+    function resetFormHarga() {
+        const hargaInput = document.getElementById('harga_input');
+        const kolomBpjs = document.getElementById('kolom_nomor_bpjs');
+        const metodePembayaran = document.getElementById('metode_pembayaran');
+
+        // 1. Reset nilai Harga jadi 0 (atau kosong) dan buka kembali kuncinya
+        if (hargaInput) {
+            hargaInput.value = ''; // atau kasih default 0 jika mau
+            hargaInput.readOnly = false;
+            hargaInput.classList.remove('bg-gray-100', 'cursor-not-allowed');
+        }
+
+        // 2. Sembunyikan kembali kolom nomor BPJS jika bidan pindah kategori
+        if (kolomBpjs) {
+            kolomBpjs.classList.add('hidden');
+        }
+
+        // 3. Kembalikan dropdown pembayaran ke default 'Umum'
+        if (metodePembayaran) {
+            metodePembayaran.value = 'Umum';
+        }
+    }
+    </script>
 
     <style> [x-cloak] { display: none !important; } </style>
 </x-app-layout>

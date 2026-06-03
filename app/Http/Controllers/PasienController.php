@@ -62,7 +62,8 @@ class PasienController extends Controller
             'alamat'                => 'nullable|string',
             'diagnosa'              => 'nullable|string',
             'obat'                  => 'nullable|string',
-            'suhu_tensi'            => 'nullable|string',
+            'suhu_input'            => 'nullable|string', // Ditambahkan ke validasi karena dari HTML
+            'tensi_input'           => 'nullable|string', // Ditambahkan ke validasi karena dari HTML
             'harga'                 => 'nullable|numeric',
             'pembayaran'            => 'nullable|string',
             'nik'                   => 'nullable|string|max:20',
@@ -91,6 +92,28 @@ class PasienController extends Controller
         }
 
         $data['nik'] = $request->nik ?: null;
+
+        // ==================================================================================
+        // --- PROSES PENGGABUNGAN PERBAIKAN: PAKAI TANDA PIPA (|) AGAR AMAN JIKA TENSI PAKAI (/) ---
+        // ==================================================================================
+        $suhu = $request->filled('suhu_input') ? $request->suhu_input . ' °C' : '-';
+        $tensi = $request->filled('tensi_input') ? $request->tensi_input . ' mmHg' : '-';
+
+        // Sekarang digabung pakai tanda | (Contoh hasil: "36.5 °C | 120/80 mmHg")
+        $data['suhu_tensi'] = $suhu . ' | ' . $tensi;
+        // ==================================================================================
+
+        // --- Logika Penyelamat Kolom Keterangan (Tetap Dipertahankan untuk Data Medis) ---
+        if ($request->kategori !== 'hamil_kb') {
+            if ($request->kategori === 'berobat') {
+                $data['sub_kategori'] = $request->obat ?: null; 
+            } elseif ($request->kategori === 'imunisasi') {
+                $data['sub_kategori'] = $request->jenis_imunisasi ?: null;
+            } else {
+                $data['sub_kategori'] = null;
+            }
+        }
+        // ----------------------------------------------------------------------------------
 
         Pasien::create($data);
 
@@ -145,5 +168,56 @@ class PasienController extends Controller
         $pdf = Pdf::loadView('pasien.laporan_pdf', compact('pasiens', 'totalPendapatan'));
         
         return $pdf->setPaper('a4', 'landscape')->download('laporan-pmb-bidan-iis.pdf');
+    }
+
+    public function dashboard()
+    {
+        $bulanIni = date('m');
+        $tahunIni = date('Y');
+
+        // 1. Ambil data pasien bulan ini untuk dihitung statistiknya
+        $pasienBulanIni = Pasien::whereMonth('created_at', $bulanIni)
+                                ->whereYear('created_at', $tahunIni)
+                                ->get();
+
+        // 2. Hitung statistik komprehensif untuk ringkasan 6 card dashboard
+        $countPasien    = $pasienBulanIni->count();
+        $totalDuit      = $pasienBulanIni->sum('harga');
+        $countLahiran   = $pasienBulanIni->where('kategori', 'lahiran')->count();
+        $countImunisasi = $pasienBulanIni->where('kategori', 'imunisasi')->count();
+        
+        // --- TAMBAHAN BARU: Menghitung statistik kategori Hamil_KB dan Berobat ---
+        $countHamilKB   = $pasienBulanIni->where('kategori', 'hamil_kb')->count();
+        $countBerobat   = $pasienBulanIni->where('kategori', 'berobat')->count();
+        // ------------------------------------------------------------------------
+
+        // 3. QUERY UTAMA: Ambil rincian pasien yang berkontribusi pada pendapatan bulan ini
+        $rincianPendapatan = Pasien::whereMonth('created_at', $bulanIni)
+                                   ->whereYear('created_at', $tahunIni)
+                                   ->where('harga', '>', 0) // Hanya mengambil yang ada biayanya
+                                   ->orderBy('created_at', 'desc')
+                                   ->get();
+
+        // 4. Data untuk keperluan Grafik Kunjungan (7 Hari Terakhir)
+        $labelGrafik = [];
+        $dataGrafik  = [];
+        for ($i = 6; $i >= 0; $i--) {
+            $tanggal = date('Y-m-d', strtotime("-$i days"));
+            $labelGrafik[] = date('d M', strtotime($tanggal));
+            $dataGrafik[]  = Pasien::whereDate('created_at', $tanggal)->count();
+        }
+
+        // 5. Lempar semua variabel (Termasuk variabel hitungan baru) ke view dashboard
+        return view('dashboard', compact(
+            'countPasien',
+            'totalDuit',
+            'countLahiran',
+            'countImunisasi',
+            'countHamilKB',  // <--- Dikirim ke view
+            'countBerobat',  // <--- Dikirim ke view
+            'rincianPendapatan',
+            'labelGrafik',
+            'dataGrafik'
+        ));
     }
 }

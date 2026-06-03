@@ -12,44 +12,18 @@ Route::get('/', function () {
 
 Route::middleware(['auth'])->group(function () {
     
-    // 1. Dashboard Utama
-    Route::get('/dashboard', function () {
-        $bulanSekarang = date('m');
-        $tahunSekarang = date('Y');
-
-        $countPasien = Pasien::whereMonth('created_at', $bulanSekarang)
-                             ->whereYear('created_at', $tahunSekarang)
-                             ->count();
-
-        $totalDuit = Pasien::whereMonth('created_at', $bulanSekarang)
-                           ->whereYear('created_at', $tahunSekarang)
-                           ->sum('harga');
-
-        $countLahiran = Pasien::where('kategori', 'lahiran')
-                              ->whereMonth('created_at', $bulanSekarang)
-                              ->count();
-
-        $countImunisasi = Pasien::where('kategori', 'imunisasi')
-                                ->whereMonth('created_at', $bulanSekarang)
-                                ->count();
-        
-        $labelGrafik = [];
-        $dataGrafik = [];
-
-        for ($i = 6; $i >= 0; $i--) {
-            $tanggal = \Carbon\Carbon::now()->subDays($i);
-            $labelGrafik[] = $tanggal->translatedFormat('d M');
-            
-            $dataGrafik[] = Pasien::whereDate('created_at', $tanggal->toDateString())->count();
-        }
-
-        return view('dashboard', compact('countPasien', 'totalDuit', 'countLahiran', 'countImunisasi', 'labelGrafik', 'dataGrafik'));
-    })->middleware(['auth', 'verified'])->name('dashboard');
+    // =========================================================================
+    // PERBAIKAN MUTLAK: ROUTE DASHBOARD DIALIKAN KE PASIENCONTROLLER
+    // =========================================================================
+    Route::get('/dashboard', [PasienController::class, 'dashboard'])
+        ->middleware(['verified'])
+        ->name('dashboard');
+    // =========================================================================
 
     // 2. Route Cetak PDF
     Route::get('/pasien/cetak', [PasienController::class, 'cetak_pdf'])->name('pasien.cetak');
 
-    // 3. Route Manajemen Pasien
+    // 3. Route Manajemen Pasien (Index, Create, Store, Show, Edit, Update, Destroy)
     Route::resource('pasien', PasienController::class);
 
     // 4. Route Rekam Medis
